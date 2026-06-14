@@ -1,0 +1,875 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Garden of Eden</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    :root {
+      --bg:      #edf2ed;
+      --surface: #ffffff;
+      --surface2:#f0f5f0;
+      --border:  #d0e4d0;
+      --border2: #b4ccb4;
+      --accent:  #2d6a4f;
+      --accent2: #40916c;
+      --text:    #1a3a1a;
+      --muted:   #4a7a5a;
+      --dim:     #7aab8a;
+      --shadow:  rgba(45,106,79,0.07);
+      --red:     #c96a6a;
+    }
+
+    /* ── Wizard & Login overlay ── */
+    #wizard, #login-screen {
+      position: fixed; inset: 0; background: var(--bg);
+      display: flex; flex-direction: column; align-items: center; justify-content: center;
+      z-index: 999; gap: 14px; padding: 24px;
+    }
+    .wizard-step {
+      display: flex; flex-direction: column; align-items: center;
+      gap: 12px; max-width: 360px; width: 100%; text-align: center;
+    }
+    #wizard h1, #wizard h2 { color: var(--accent); }
+    #wizard h1 { font-size: 1.5rem; }
+    #wizard h2 { font-size: 1.2rem; }
+    #wizard p, .wizard-hint { font-size: 0.83rem; color: var(--muted); line-height: 1.6; }
+    .wizard-hint { font-size: 0.75rem; color: var(--dim); text-align: left; width: 100%; margin-top: -4px; }
+    .wizard-label { font-size: 0.78rem; color: var(--muted); text-align: left; width: 100%; font-weight: 500; }
+    .wizard-step input {
+      padding: 10px 14px; border: 1px solid var(--border2); border-radius: 8px;
+      font-size: 0.95rem; font-family: inherit; width: 100%; background: #fff; color: var(--text);
+    }
+    .wizard-btns { display: flex; gap: 10px; width: 100%; }
+    .wizard-btns button { flex: 1; }
+    .wizard-checklist { text-align: left; width: 100%; background: var(--surface); border: 1px solid var(--border); border-radius: 10px; padding: 14px 16px; font-size: 0.82rem; color: var(--muted); line-height: 2; }
+    .wizard-checklist li { list-style: none; }
+    .wizard-checklist li::before { content: '✓ '; color: var(--accent2); font-weight: 600; }
+    .wizard-step-indicator { font-size: 0.7rem; color: var(--dim); letter-spacing: 1px; }
+
+    #login-screen h1 { font-size: 1.5rem; color: var(--accent); }
+    #login-screen p  { font-size: 0.85rem; color: var(--muted); }
+    #login-screen input {
+      padding: 10px 14px; border: 1px solid var(--border2); border-radius: 8px;
+      font-size: 1rem; font-family: inherit; width: 240px; background: #fff; color: var(--text);
+    }
+    #login-error { color: var(--red); font-size: 0.82rem; min-height: 1em; }
+    .btn-link { background: none; border: none; color: var(--dim); font-size: 0.75rem; cursor: pointer; text-decoration: underline; font-family: inherit; padding: 0; }
+
+    button {
+      padding: 10px 24px; background: var(--accent); color: #fff; border: none;
+      border-radius: 8px; font-size: 0.9rem; cursor: pointer; font-family: inherit;
+      font-weight: 500; transition: all 0.15s;
+    }
+    button:hover { background: var(--accent2); }
+    .btn-secondary {
+      background: var(--surface2); color: var(--muted); border: 1px solid var(--border);
+    }
+    .btn-secondary:hover { background: var(--border); color: var(--text); }
+
+    /* ── Body ── */
+    body {
+      font-family: 'Segoe UI', sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      min-height: 100vh;
+      padding: 24px 28px;
+      display: flex;
+      flex-direction: column;
+      gap: 20px;
+    }
+
+    /* ── Header ── */
+    header {
+      display: flex; align-items: center; justify-content: space-between;
+      padding-bottom: 16px; border-bottom: 1px solid var(--border);
+    }
+    .header-left { display: flex; align-items: baseline; gap: 10px; }
+    header h1 { font-size: 1.3rem; font-weight: 600; color: var(--accent); letter-spacing: -0.3px; }
+    #status { font-size: 0.72rem; color: var(--dim); }
+    .header-btns { display: flex; gap: 8px; }
+
+    .btn-header {
+      background: none; border: 1px solid var(--border); color: var(--dim);
+      padding: 5px 12px; border-radius: 6px; font-size: 0.75rem; cursor: pointer;
+      transition: all 0.15s; font-family: inherit;
+    }
+    .btn-header:hover { border-color: var(--border2); color: var(--text); }
+    #btn-quit { display: none; }
+    #btn-quit:hover { border-color: var(--red); color: var(--red); }
+
+    /* ── Section label ── */
+    .section-label {
+      font-size: 0.65rem; text-transform: uppercase; letter-spacing: 1.5px;
+      color: var(--dim); margin-bottom: 10px;
+      display: flex; align-items: center; gap: 8px;
+    }
+    .section-label::after { content: ''; flex: 1; height: 1px; background: var(--border); }
+
+    /* ── Card ── */
+    .card {
+      background: var(--surface); border: 1px solid var(--border);
+      border-radius: 12px; box-shadow: 0 2px 8px var(--shadow); padding: 18px 16px;
+    }
+
+    /* ── Sensors ── */
+    .sensor-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; }
+    .sensor-icon  { font-size: 1rem; margin-bottom: 8px; display: block; }
+    .sensor-label { font-size: 0.67rem; text-transform: uppercase; letter-spacing: 1px; color: var(--dim); margin-bottom: 4px; }
+    .sensor-value { font-size: 2rem; font-weight: 600; color: var(--accent); line-height: 1.1; }
+    .sensor-unit  { font-size: 0.8rem; color: var(--muted); margin-left: 2px; font-weight: 400; }
+    .tank-wrap    { width: 100%; height: 5px; background: #d8e8d8; border-radius: 3px; margin-top: 8px; overflow: hidden; }
+    .tank-fill    { height: 100%; width: 0%; border-radius: 3px; transition: width 0.6s ease, background 0.6s ease; }
+
+    /* ── Controls ── */
+    .controls-grid { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 12px; }
+    .panel-title { font-size: 0.82rem; font-weight: 600; color: var(--accent); margin-bottom: 14px; display: flex; align-items: center; gap: 6px; }
+    .btn-row { display: flex; gap: 8px; margin-bottom: 14px; }
+
+    .ctrl-btn {
+      padding: 8px 18px; border: none; border-radius: 7px;
+      font-size: 0.82rem; cursor: pointer; font-weight: 500;
+      transition: all 0.15s; font-family: inherit;
+    }
+    .btn-on   { background: var(--accent); color: #fff; box-shadow: 0 1px 4px rgba(45,106,79,0.25); }
+    .btn-on:hover   { background: var(--accent2); }
+    .btn-off  { background: var(--surface2); color: var(--muted); border: 1px solid var(--border); }
+    .btn-off:hover  { border-color: var(--border2); color: var(--text); }
+    .btn-off-active { background: var(--surface2); color: var(--text); border: 1.5px solid var(--border2); font-weight: 600; }
+    .btn-save { background: var(--accent); color: #fff; padding: 9px 24px; font-size: 0.85rem; box-shadow: 0 1px 4px rgba(45,106,79,0.25); }
+    .btn-save:hover { background: var(--accent2); }
+    .btn-add  { background: var(--surface2); color: var(--muted); border: 1px dashed var(--border2); padding: 5px 12px; font-size: 0.76rem; border-radius: 6px; }
+    .btn-add:hover  { color: var(--accent); border-color: var(--accent2); }
+    .btn-del  { background: none; color: var(--red); border: none; padding: 3px 7px; font-size: 0.82rem; cursor: pointer; border-radius: 4px; }
+    .btn-del:hover  { background: #fce8e8; }
+
+    .slider-row   { display: flex; align-items: center; gap: 10px; }
+    .slider-label { font-size: 0.74rem; color: var(--muted); white-space: nowrap; min-width: 64px; }
+    input[type=range] { flex: 1; accent-color: var(--accent); }
+    .slider-val   { font-size: 0.8rem; color: var(--accent); width: 32px; text-align: right; font-weight: 500; }
+
+    /* ── Camera card ── */
+    .camera-card { display: flex; flex-direction: column; }
+    .camera-wrap {
+      position: relative; cursor: zoom-in; border-radius: 7px;
+      overflow: hidden; border: 1px solid var(--border); background: var(--surface2);
+    }
+    .camera-wrap img {
+      width: 100%; min-height: 110px; max-height: 150px;
+      object-fit: cover; display: block;
+    }
+    .camera-expand-hint {
+      position: absolute; bottom: 6px; right: 8px;
+      background: rgba(0,0,0,0.45); color: #fff;
+      font-size: 0.65rem; padding: 2px 6px; border-radius: 4px; pointer-events: none;
+    }
+    .camera-ts { font-size: 0.66rem; color: var(--dim); margin-top: 6px; text-align: right; }
+
+    /* ── Timelapse ── */
+    .timelapse-section { margin-top: 12px; padding-top: 10px; border-top: 1px solid var(--border); }
+    .timelapse-header { display: flex; align-items: center; justify-content: space-between; margin-bottom: 8px; }
+    .timelapse-label { font-size: 0.67rem; text-transform: uppercase; letter-spacing: 1px; color: var(--dim); }
+    .frame-count     { font-size: 0.74rem; color: var(--muted); font-weight: 500; }
+    .timelapse-btns  { display: flex; gap: 6px; flex-wrap: wrap; }
+    .btn-record {
+      padding: 6px 12px; font-size: 0.76rem; border-radius: 6px;
+      background: var(--surface2); color: var(--muted);
+      border: 1px solid var(--border); cursor: pointer; font-family: inherit; transition: all 0.15s;
+    }
+    .btn-record:hover { border-color: var(--accent2); color: var(--accent); }
+    .btn-record.recording { background: #fce8e8; color: var(--red); border-color: #e8c0c0; }
+    .tl-select {
+      padding: 6px 8px; font-size: 0.74rem; border-radius: 6px; border: 1px solid #c8d8c8;
+      background: #fff; color: var(--text); font-family: inherit; cursor: pointer; flex: 1;
+    }
+    .tl-select:disabled { opacity: 0.5; cursor: not-allowed; }
+    .btn-sm { padding: 6px 10px; font-size: 0.74rem; border-radius: 6px; cursor: pointer; font-family: inherit; transition: all 0.15s; }
+    .btn-generate { background: var(--surface2); color: var(--muted); border: 1px solid var(--border); }
+    .btn-generate:hover { border-color: var(--border2); color: var(--text); }
+    .btn-generate:disabled { opacity: 0.4; cursor: default; }
+    .btn-view { background: var(--accent); color: #fff; border: none; box-shadow: 0 1px 3px rgba(45,106,79,0.2); }
+    .btn-view:hover { background: var(--accent2); }
+    .btn-view:disabled { opacity: 0.4; cursor: default; }
+    .btn-clear { background: none; color: var(--red); border: 1px solid #e8c0c0; }
+    .btn-clear:hover { background: #fce8e8; }
+    .timelapse-msg { font-size: 0.72rem; color: var(--muted); margin-top: 6px; }
+
+    /* ── Modal ── */
+    .modal-overlay {
+      position: fixed; inset: 0; background: rgba(10,26,10,0.9);
+      z-index: 200; display: flex; align-items: center; justify-content: center;
+      cursor: pointer; animation: fadeIn 0.15s ease;
+    }
+    @keyframes fadeIn { from { opacity: 0 } to { opacity: 1 } }
+    .modal-box { position: relative; max-width: 92vw; max-height: 92vh; cursor: default; animation: scaleIn 0.15s ease; }
+    @keyframes scaleIn { from { transform: scale(0.95); opacity: 0 } to { transform: scale(1); opacity: 1 } }
+    .modal-box img, .modal-box video {
+      display: block; max-width: 100%; max-height: 88vh;
+      border-radius: 10px; border: 1px solid rgba(255,255,255,0.1);
+    }
+    .modal-close {
+      position: absolute; top: -13px; right: -13px;
+      background: white; color: var(--text); border: none;
+      border-radius: 50%; width: 28px; height: 28px;
+      font-size: 0.8rem; cursor: pointer; display: flex;
+      align-items: center; justify-content: center;
+      box-shadow: 0 2px 8px rgba(0,0,0,0.3);
+    }
+
+    /* ── Schedule ── */
+    .schedule-summary {
+      background: var(--surface2); border: 1px solid var(--border);
+      border-left: 3px solid var(--accent2); border-radius: 8px;
+      padding: 10px 14px; font-size: 0.8rem; color: var(--muted);
+      line-height: 1.8; margin-bottom: 18px;
+    }
+    .schedule-summary strong { color: var(--accent); font-weight: 500; }
+    .schedule-cols { display: grid; grid-template-columns: 1fr 1fr; gap: 28px; margin-bottom: 4px; }
+    .sub-title { font-size: 0.72rem; font-weight: 600; color: var(--muted); text-transform: uppercase; letter-spacing: 0.8px; margin-bottom: 10px; }
+    .toggle-row { display: flex; align-items: center; gap: 7px; margin-bottom: 10px; font-size: 0.8rem; color: var(--muted); }
+    input[type=checkbox] { accent-color: var(--accent); width: 14px; height: 14px; cursor: pointer; }
+    .field-row   { display: flex; align-items: center; gap: 8px; margin-bottom: 9px; }
+    .field-label { font-size: 0.74rem; color: var(--dim); min-width: 64px; }
+    input[type=time], input[type=number] {
+      background: var(--surface2); border: 1px solid var(--border); border-radius: 6px;
+      color: var(--text); padding: 5px 9px; font-size: 0.8rem; width: 105px; font-family: inherit;
+    }
+    input[type=time]:focus, input[type=number]:focus { outline: none; border-color: var(--accent2); }
+    .pump-run-row { display: flex; align-items: center; gap: 6px; margin-bottom: 7px; font-size: 0.76rem; color: var(--dim); }
+    .pump-run-row input { width: 88px; }
+    .pump-run-row .dur  { width: 56px; }
+    .schedule-footer { display: flex; align-items: center; gap: 12px; margin-top: 16px; padding-top: 14px; border-top: 1px solid var(--border); }
+    .saved-msg  { font-size: 0.78rem; color: var(--accent2); }
+    .cron-note  { font-size: 0.68rem; color: var(--dim); margin-top: 10px; }
+    .error { color: var(--red); }
+
+    /* ── Mobile ── */
+    @media (max-width: 640px) {
+      body { padding: 14px 12px; gap: 14px; }
+      header { padding-bottom: 12px; }
+      header h1 { font-size: 1.1rem; }
+      .sensor-grid { grid-template-columns: repeat(3, 1fr); gap: 8px; }
+      .sensor-value { font-size: 1.5rem; }
+      .card { padding: 12px 10px; }
+      .controls-grid { grid-template-columns: 1fr; }
+      .schedule-cols { grid-template-columns: 1fr; gap: 16px; }
+      .btn-row { flex-wrap: wrap; }
+      .ctrl-btn { padding: 9px 14px; font-size: 0.85rem; }
+      .timelapse-btns { gap: 5px; }
+      .tl-select { font-size: 0.8rem; }
+      .schedule-footer { flex-wrap: wrap; }
+    }
+  </style>
+</head>
+<body>
+
+<!-- Setup Wizard -->
+<div id="wizard">
+  <!-- Step 1: Welcome -->
+  <div id="wizard-step-1" class="wizard-step">
+    <div style="font-size:2.5rem">🌿</div>
+    <h1>Garden of Eden</h1>
+    <p>A desktop & mobile controller for your Gardyn hydroponic system.</p>
+    <ul class="wizard-checklist">
+      <li>Gardyn Studio with Raspberry Pi Zero W</li>
+      <li>garden-of-eden Flask API running on Pi</li>
+      <li>Pi connected to your local network</li>
+      <li>Tailscale installed (for remote/phone access)</li>
+    </ul>
+    <span class="wizard-step-indicator">STEP 1 OF 2</span>
+    <button onclick="wizardStep(2)">Get Started →</button>
+  </div>
+
+  <!-- Step 2: Connection -->
+  <div id="wizard-step-2" class="wizard-step" style="display:none">
+    <h2>Connect to your Pi</h2>
+    <span class="wizard-step-indicator">STEP 2 OF 2</span>
+    <span class="wizard-label">Pi's local IP address *</span>
+    <input type="text" id="setup-local-ip" placeholder="e.g. 192.168.1.5" inputmode="decimal">
+    <p class="wizard-hint">Find this with Angry IP Scanner or your router's device list.</p>
+    <span class="wizard-label">Tailscale IP <span style="font-weight:400;color:var(--dim)">(optional — for remote access)</span></span>
+    <input type="text" id="setup-tailscale-ip" placeholder="e.g. 100.x.x.x" inputmode="decimal">
+    <p class="wizard-hint">Install Tailscale on the Pi and your phone for remote access from anywhere.</p>
+    <div id="setup-error" style="color:var(--red);font-size:0.82rem;min-height:1em"></div>
+    <div class="wizard-btns">
+      <button class="btn-secondary" onclick="wizardStep(1)">← Back</button>
+      <button onclick="saveSetup()">Save & Continue →</button>
+    </div>
+  </div>
+</div>
+
+<!-- Login screen -->
+<div id="login-screen" style="display:none">
+  <h1>🌿 Garden of Eden</h1>
+  <p>Enter your API password to continue</p>
+  <input type="password" id="login-input" placeholder="Password" onkeydown="if(event.key==='Enter')doLogin()">
+  <button onclick="doLogin()">Connect</button>
+  <span id="login-error"></span>
+  <button class="btn-link" onclick="openWizard()">Change connection settings</button>
+</div>
+
+<!-- Modal -->
+<div id="modal" style="display:none" class="modal-overlay" onclick="closeModal()">
+  <div class="modal-box" onclick="event.stopPropagation()">
+    <button class="modal-close" onclick="closeModal()">✕</button>
+    <img id="modal-img" src="" style="display:none" />
+    <video id="modal-video" controls style="display:none; min-width:480px"></video>
+  </div>
+</div>
+
+<header>
+  <div class="header-left">
+    <span>🌿</span>
+    <h1>Garden of Eden</h1>
+    <span id="status">Connecting...</span>
+  </div>
+  <div class="header-btns">
+    <button class="btn-header" onclick="openWizard()">⚙ Settings</button>
+    <button class="btn-header" id="btn-quit" onclick="if(confirm('Quit Garden of Eden?')) window.garden.quit()">Quit</button>
+  </div>
+</header>
+
+<!-- Sensors -->
+<div>
+  <div class="section-label">Environment</div>
+  <div class="sensor-grid">
+    <div class="card">
+      <span class="sensor-icon">🌡️</span>
+      <div class="sensor-label">Temperature</div>
+      <div class="sensor-value" id="val-temp">--<span class="sensor-unit">°F</span></div>
+    </div>
+    <div class="card">
+      <span class="sensor-icon">💧</span>
+      <div class="sensor-label">Water Level</div>
+      <div class="sensor-value" id="val-distance">--</div>
+      <div class="tank-wrap"><div class="tank-fill" id="tank-fill"></div></div>
+    </div>
+    <div class="card">
+      <span class="sensor-icon">🔧</span>
+      <div class="sensor-label">PCB Temp</div>
+      <div class="sensor-value" id="val-pcb">--<span class="sensor-unit">°F</span></div>
+    </div>
+  </div>
+</div>
+
+<!-- Controls + Camera -->
+<div>
+  <div class="section-label">Controls</div>
+  <div class="controls-grid">
+
+    <div class="card">
+      <div class="panel-title">💡 Lights</div>
+      <div class="btn-row">
+        <button id="light-on"  class="ctrl-btn btn-on"  onclick="lightOn()">On</button>
+        <button id="light-off" class="ctrl-btn btn-off" onclick="lightOff()">Off</button>
+      </div>
+      <div class="slider-row">
+        <span class="slider-label">Brightness</span>
+        <input type="range" min="0" max="100" value="50" id="brightness-slider"
+               oninput="document.getElementById('brightness-val').textContent=this.value"
+               onchange="post('/light/brightness', {value: parseInt(this.value)})">
+        <span class="slider-val" id="brightness-val">50</span>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="panel-title">⚙️ Pump</div>
+      <div class="btn-row">
+        <button id="pump-on"  class="ctrl-btn btn-on"  onclick="pumpOn()">On</button>
+        <button id="pump-off" class="ctrl-btn btn-off" onclick="pumpOff()">Off</button>
+      </div>
+      <div class="slider-row">
+        <span class="slider-label">Speed</span>
+        <input type="range" min="0" max="100" value="50" id="speed-slider"
+               oninput="document.getElementById('speed-val').textContent=this.value"
+               onchange="post('/pump/speed', {value: parseInt(this.value)})">
+        <span class="slider-val" id="speed-val">50</span>
+      </div>
+    </div>
+
+    <div class="card camera-card">
+      <div class="panel-title">📷 Camera</div>
+      <div class="camera-wrap" onclick="openCameraModal()">
+        <img id="camera-img" src="" alt="Loading..." />
+        <span class="camera-expand-hint">click to expand</span>
+      </div>
+      <div class="camera-ts" id="camera-ts">--</div>
+      <div class="timelapse-section">
+        <div class="timelapse-header">
+          <span class="timelapse-label">Timelapse</span>
+          <span class="frame-count" id="frame-count">0 frames</span>
+        </div>
+        <div class="timelapse-btns" style="margin-bottom:7px">
+          <select id="tl-interval" class="tl-select">
+            <option value="5">Every 5 min</option>
+            <option value="15" selected>Every 15 min</option>
+            <option value="30">Every 30 min</option>
+            <option value="60">Every hour</option>
+            <option value="120">Every 2 hrs</option>
+          </select>
+          <button id="btn-record" class="btn-record" onclick="toggleRecording()">⏺ Record</button>
+        </div>
+        <div class="timelapse-btns">
+          <button id="btn-generate" class="btn-sm btn-generate" onclick="generateTimelapse()">🎬 Generate</button>
+          <button id="btn-view"     class="btn-sm btn-view"     onclick="viewTimelapse()" disabled>▶ View</button>
+          <button id="btn-clear"    class="btn-sm btn-clear"    onclick="clearTimelapse()">🗑</button>
+        </div>
+        <div class="timelapse-msg" id="timelapse-msg"></div>
+      </div>
+    </div>
+
+  </div>
+</div>
+
+<!-- Schedule -->
+<div>
+  <div class="section-label">Schedule</div>
+  <div class="card">
+    <div class="schedule-summary" id="schedule-summary">Loading schedule...</div>
+    <div class="schedule-cols">
+      <div>
+        <div class="sub-title">Lights</div>
+        <div class="toggle-row">
+          <input type="checkbox" id="lights-sched-enabled">
+          <label for="lights-sched-enabled">Enable</label>
+        </div>
+        <div class="field-row">
+          <span class="field-label">Turn on</span>
+          <input type="time" id="lights-on-time" value="08:00">
+        </div>
+        <div class="field-row">
+          <span class="field-label">Brightness</span>
+          <input type="number" id="lights-on-brightness" min="0" max="100" value="70">
+          <span style="font-size:0.74rem;color:var(--dim)">%</span>
+        </div>
+        <div class="field-row">
+          <span class="field-label">Turn off</span>
+          <input type="time" id="lights-off-time" value="22:00">
+        </div>
+      </div>
+      <div>
+        <div class="sub-title">Pump</div>
+        <div class="toggle-row">
+          <input type="checkbox" id="pump-sched-enabled">
+          <label for="pump-sched-enabled">Enable</label>
+        </div>
+        <div id="pump-runs-list"></div>
+        <button class="btn-add" onclick="addPumpRun()" style="margin-top:2px">+ Add run</button>
+      </div>
+    </div>
+    <div class="schedule-footer">
+      <button class="btn-save" onclick="saveSchedule()">Save schedule</button>
+      <span class="saved-msg" id="saved-msg"></span>
+    </div>
+    <div class="cron-note">Schedules run as cron jobs on the Pi — active even when this app is closed or your PC is off.</div>
+  </div>
+</div>
+
+<script>
+  // ── Config & BASE ─────────────────────────────────────────────────────────
+
+  let BASE = ''
+  let API_KEY = ''
+
+  function loadConfig() {
+    const cfg = JSON.parse(localStorage.getItem('garden_config') || '{}')
+    if (window.garden) {
+      BASE = `http://${cfg.localIP}:5000`
+      document.getElementById('btn-quit').style.display = 'block'
+    } else {
+      BASE = `http://${cfg.tailscaleIP || cfg.localIP}:5000`
+    }
+    return cfg
+  }
+
+  // ── Setup Wizard ──────────────────────────────────────────────────────────
+
+  function openWizard() {
+    document.getElementById('login-screen').style.display = 'none'
+    document.getElementById('wizard').style.display = 'flex'
+    const cfg = JSON.parse(localStorage.getItem('garden_config') || '{}')
+    if (cfg.localIP)     document.getElementById('setup-local-ip').value     = cfg.localIP
+    if (cfg.tailscaleIP) document.getElementById('setup-tailscale-ip').value = cfg.tailscaleIP
+    wizardStep(cfg.localIP ? 2 : 1)
+  }
+
+  function wizardStep(n) {
+    document.querySelectorAll('.wizard-step').forEach(s => s.style.display = 'none')
+    document.getElementById('wizard-step-' + n).style.display = 'flex'
+  }
+
+  function saveSetup() {
+    const localIP     = document.getElementById('setup-local-ip').value.trim()
+    const tailscaleIP = document.getElementById('setup-tailscale-ip').value.trim()
+    if (!localIP) {
+      document.getElementById('setup-error').textContent = 'Local IP is required.'
+      return
+    }
+    localStorage.setItem('garden_config', JSON.stringify({ localIP, tailscaleIP }))
+    loadConfig()
+    document.getElementById('wizard').style.display = 'none'
+    document.getElementById('login-screen').style.display = 'flex'
+    document.getElementById('login-input').value = ''
+    document.getElementById('login-error').textContent = ''
+    API_KEY = ''
+    sessionStorage.removeItem('garden_key')
+  }
+
+  // ── Login ─────────────────────────────────────────────────────────────────
+
+  async function doLogin() {
+    const key = document.getElementById('login-input').value.trim()
+    if (!key) return
+    try {
+      const r = await fetch(BASE + '/temperature', { headers: { 'X-API-Key': key } })
+      if (r.status === 401) {
+        document.getElementById('login-error').textContent = 'Wrong password.'
+        return
+      }
+      API_KEY = key
+      sessionStorage.setItem('garden_key', key)
+      document.getElementById('login-screen').style.display = 'none'
+      init()
+    } catch {
+      document.getElementById('login-error').textContent = 'Could not reach the Pi. Check your connection or settings.'
+    }
+  }
+
+  // Startup flow
+  const cfg = loadConfig()
+  if (!cfg.localIP) {
+    wizardStep(1)
+  } else {
+    document.getElementById('wizard').style.display = 'none'
+    const savedKey = sessionStorage.getItem('garden_key')
+    if (savedKey) {
+      API_KEY = savedKey
+      document.getElementById('login-screen').style.display = 'none'
+    } else {
+      document.getElementById('login-screen').style.display = 'flex'
+    }
+  }
+
+  // ── API helpers ───────────────────────────────────────────────────────────
+
+  const UNITS   = { 'val-temp': '°F', 'val-pcb': '°F' }
+  const TEMP_IDS = new Set(['val-temp', 'val-pcb'])
+
+  // Water level thresholds (distance in cm from sensor to water surface)
+  const FULL_CM  = 5
+  const EMPTY_CM = 25
+  const LEVELS = [
+    { label: 'Full', fill: 1.00 },
+    { label: '3/4',  fill: 0.75 },
+    { label: '½',    fill: 0.50 },
+    { label: '1/4',  fill: 0.25 },
+    { label: 'Low',  fill: 0.05 },
+  ]
+  function cmToLevel(cm) {
+    const pct = 1 - Math.max(0, Math.min(1, (cm - FULL_CM) / (EMPTY_CM - FULL_CM)))
+    if (pct >= 0.875) return LEVELS[0]
+    if (pct >= 0.625) return LEVELS[1]
+    if (pct >= 0.375) return LEVELS[2]
+    if (pct >= 0.15)  return LEVELS[3]
+    return LEVELS[4]
+  }
+  function updateWaterLevel(cm) {
+    const el  = document.getElementById('val-distance')
+    const bar = document.getElementById('tank-fill')
+    if (isNaN(cm)) { el.innerHTML = '<span class="error">--</span>'; bar.style.width = '0%'; return }
+    const level = cmToLevel(cm)
+    el.textContent = level.label
+    bar.style.width = (level.fill * 100) + '%'
+    bar.style.background = level.fill > 0.4 ? 'var(--accent)' : level.fill > 0.15 ? '#52b788' : '#f4a261'
+  }
+
+  function authHeaders(extra = {}) {
+    return { 'X-API-Key': API_KEY, ...extra }
+  }
+
+  async function get(path, elId, key) {
+    try {
+      const r = await fetch(BASE + path, { headers: authHeaders() })
+      const d = await r.json()
+      let val = parseFloat(key ? d[key] : Object.values(d)[0])
+      if (TEMP_IDS.has(elId)) val = val * 9 / 5 + 32
+      const unit = UNITS[elId] || ''
+      document.getElementById(elId).innerHTML = val.toFixed(1) + `<span class="sensor-unit">${unit}</span>`
+    } catch {
+      document.getElementById(elId).innerHTML = '<span class="error">--</span>'
+    }
+  }
+
+  async function post(path, body = {}) {
+    try {
+      const r = await fetch(BASE + path, {
+        method: 'POST', headers: authHeaders({ 'Content-Type': 'application/json' }),
+        body: JSON.stringify(body),
+      })
+      return await r.json()
+    } catch (e) { console.error(path, e) }
+  }
+
+  // ── Device toggles ────────────────────────────────────────────────────────
+
+  function setDeviceState(device, isOn) {
+    const onBtn  = document.getElementById(device + '-on')
+    const offBtn = document.getElementById(device + '-off')
+    onBtn.className  = 'ctrl-btn ' + (isOn ? 'btn-on'         : 'btn-off')
+    offBtn.className = 'ctrl-btn ' + (isOn ? 'btn-off'        : 'btn-off-active')
+  }
+
+  async function lightOn()  { await post('/light/on');  setDeviceState('light', true) }
+  async function lightOff() { await post('/light/off'); setDeviceState('light', false) }
+  async function pumpOn()   { await post('/pump/on');   setDeviceState('pump',  true) }
+  async function pumpOff()  { await post('/pump/off');  setDeviceState('pump',  false) }
+
+  // ── Sensors ───────────────────────────────────────────────────────────────
+
+  async function refresh() {
+    document.getElementById('status').textContent = 'Refreshing...'
+    await Promise.all([
+      get('/temperature', 'val-temp', 'temperature'),
+      get('/pcb-temp',    'val-pcb',  'pcb-temp'),
+      fetch(BASE + '/distance', { headers: authHeaders() })
+        .then(r => r.json()).then(d => updateWaterLevel(parseFloat(d.distance)))
+        .catch(() => updateWaterLevel(NaN)),
+    ])
+    document.getElementById('status').textContent = 'Updated ' + new Date().toLocaleTimeString()
+  }
+
+  function init() {
+    refresh()
+    setInterval(refresh, 30000)
+    refreshCamera()
+    setInterval(refreshCamera, 10000)
+    applyScheduleToUI()
+  }
+
+  if (API_KEY) init()
+
+  // ── Camera ────────────────────────────────────────────────────────────────
+
+  let lastCameraUrl = ''
+
+  function refreshCamera() {
+    fetch(BASE + '/camera/upper?' + Date.now(), { headers: authHeaders() })
+      .then(r => r.blob())
+      .then(blob => {
+        const url = URL.createObjectURL(blob)
+        const img = document.getElementById('camera-img')
+        if (lastCameraUrl && lastCameraUrl.startsWith('blob:')) URL.revokeObjectURL(lastCameraUrl)
+        lastCameraUrl = url
+        img.src = url
+        img.alt = ''
+      })
+      .catch(e => {
+        document.getElementById('camera-img').alt = 'Camera unavailable'
+        document.getElementById('camera-ts').textContent = 'Camera error: ' + e.message
+      })
+    document.getElementById('camera-ts').textContent = 'Captured ' + new Date().toLocaleTimeString()
+    refreshTelemetry()
+  }
+
+  // ── Modal ─────────────────────────────────────────────────────────────────
+
+  function openCameraModal() {
+    const modal = document.getElementById('modal')
+    const img   = document.getElementById('modal-img')
+    const vid   = document.getElementById('modal-video')
+    img.src = lastCameraUrl
+    img.style.display = 'block'
+    vid.style.display = 'none'
+    modal.style.display = 'flex'
+  }
+
+  function openVideoModal() {
+    const modal = document.getElementById('modal')
+    const img   = document.getElementById('modal-img')
+    const vid   = document.getElementById('modal-video')
+    fetch(BASE + '/camera/timelapse/video', { headers: authHeaders() })
+      .then(r => r.blob())
+      .then(blob => {
+        vid.src = URL.createObjectURL(blob)
+        vid.style.display = 'block'
+        img.style.display = 'none'
+        modal.style.display = 'flex'
+      })
+  }
+
+  function closeModal() {
+    const modal = document.getElementById('modal')
+    const vid   = document.getElementById('modal-video')
+    modal.style.display = 'none'
+    vid.pause()
+    vid.src = ''
+  }
+
+  document.addEventListener('keydown', (e) => { if (e.key === 'Escape') closeModal() })
+
+  // ── Timelapse ─────────────────────────────────────────────────────────────
+
+  let recording = false
+  let videoReady = false
+
+  async function refreshTelemetry() {
+    try {
+      const r = await fetch(BASE + '/camera/timelapse/status', { headers: authHeaders() })
+      const d = await r.json()
+      document.getElementById('frame-count').textContent = d.frames + ' frames'
+      videoReady = d.video_ready
+      document.getElementById('btn-view').disabled = !videoReady
+      if (d.active !== recording) { recording = d.active; updateRecordBtn() }
+    } catch {}
+  }
+
+  function updateRecordBtn() {
+    const btn = document.getElementById('btn-record')
+    const sel = document.getElementById('tl-interval')
+    if (recording) {
+      btn.textContent = '⏹ Recording...'
+      btn.classList.add('recording')
+      sel.disabled = true
+    } else {
+      btn.textContent = '⏺ Record'
+      btn.classList.remove('recording')
+      sel.disabled = false
+    }
+  }
+
+  async function toggleRecording() {
+    if (recording) {
+      await post('/camera/timelapse/stop')
+      recording = false
+    } else {
+      const interval = parseInt(document.getElementById('tl-interval').value)
+      await post('/camera/timelapse/start', { interval })
+      recording = true
+    }
+    updateRecordBtn()
+  }
+
+  async function generateTimelapse() {
+    const btn = document.getElementById('btn-generate')
+    const msg = document.getElementById('timelapse-msg')
+    btn.disabled = true
+    msg.textContent = 'Generating... this may take a minute on the Pi.'
+    const r = await fetch(BASE + '/camera/timelapse/status', { headers: authHeaders() })
+    const d = await r.json()
+    if (d.frames === 0) { msg.textContent = 'No frames captured yet — hit Record first.'; btn.disabled = false; return }
+    await post('/camera/timelapse/generate')
+    msg.textContent = `Compiling ${d.frames} frames in background...`
+    const poll = setInterval(async () => {
+      const s  = await fetch(BASE + '/camera/timelapse/status', { headers: authHeaders() })
+      const sd = await s.json()
+      if (sd.video_ready) {
+        clearInterval(poll)
+        videoReady = true
+        document.getElementById('btn-view').disabled = false
+        msg.textContent = 'Done! Click ▶ View to watch.'
+        btn.disabled = false
+      }
+    }, 5000)
+  }
+
+  function viewTimelapse() { if (videoReady) openVideoModal() }
+
+  async function clearTimelapse() {
+    if (!confirm('Delete all timelapse frames and video?')) return
+    await post('/camera/timelapse/clear')
+    recording = false
+    videoReady = false
+    updateRecordBtn()
+    document.getElementById('frame-count').textContent = '0 frames'
+    document.getElementById('btn-view').disabled = true
+    document.getElementById('timelapse-msg').textContent = 'Cleared.'
+    setTimeout(() => document.getElementById('timelapse-msg').textContent = '', 2000)
+  }
+
+  // ── Schedule ──────────────────────────────────────────────────────────────
+
+  let pumpRuns = []
+
+  function fmt(t) {
+    const [h, m] = t.split(':').map(Number)
+    return `${h % 12 || 12}:${String(m).padStart(2,'0')} ${h >= 12 ? 'PM' : 'AM'}`
+  }
+
+  function renderSummary(sched) {
+    const parts = []
+    if (sched.lights.enabled)
+      parts.push(`<strong>💡 Lights</strong> on at ${fmt(sched.lights.onTime)} (${sched.lights.brightness}%) · off at ${fmt(sched.lights.offTime)}`)
+    if (sched.pump.enabled && sched.pump.runs.length > 0) {
+      const times = sched.pump.runs.map(r => fmt(r.time)).join(', ')
+      parts.push(`<strong>⚙️ Pump</strong> runs ${sched.pump.runs.length}× daily — ${times} (${sched.pump.runs[0].duration} min each)`)
+    }
+    document.getElementById('schedule-summary').innerHTML = parts.length ? parts.join('<br>') : 'No active schedules.'
+  }
+
+  function renderPumpRuns() {
+    const list = document.getElementById('pump-runs-list')
+    list.innerHTML = ''
+    pumpRuns.forEach((run, i) => {
+      const row = document.createElement('div')
+      row.className = 'pump-run-row'
+      row.innerHTML = `
+        <span>At</span>
+        <input type="time" value="${run.time}" onchange="pumpRuns[${i}].time=this.value">
+        <span>for</span>
+        <input type="number" class="dur" min="1" max="60" value="${run.duration}" onchange="pumpRuns[${i}].duration=parseInt(this.value)">
+        <span>min</span>
+        <button class="btn-del" onclick="removePumpRun(${i})">✕</button>
+      `
+      list.appendChild(row)
+    })
+  }
+
+  function addPumpRun()     { pumpRuns.push({ time: '12:00', duration: 5 }); renderPumpRuns() }
+  function removePumpRun(i) { pumpRuns.splice(i, 1); renderPumpRuns() }
+
+  async function saveSchedule() {
+    const sched = {
+      lights: {
+        enabled:    document.getElementById('lights-sched-enabled').checked,
+        onTime:     document.getElementById('lights-on-time').value,
+        offTime:    document.getElementById('lights-off-time').value,
+        brightness: parseInt(document.getElementById('lights-on-brightness').value),
+      },
+      pump: { enabled: document.getElementById('pump-sched-enabled').checked, runs: pumpRuns },
+    }
+    try {
+      await fetch(BASE + '/schedule', {
+        method: 'POST', headers: authHeaders({ 'Content-Type': 'application/json' }),
+        body: JSON.stringify(sched),
+      })
+      renderSummary(sched)
+      const el = document.getElementById('saved-msg')
+      el.textContent = 'Saved — cron updated on Pi.'
+      setTimeout(() => el.textContent = '', 3000)
+    } catch {
+      document.getElementById('saved-msg').textContent = 'Error — is the Pi reachable?'
+    }
+  }
+
+  async function applyScheduleToUI() {
+    try {
+      const r = await fetch(BASE + '/schedule', { headers: authHeaders() })
+      const sched = await r.json()
+      document.getElementById('lights-sched-enabled').checked = sched.lights.enabled
+      document.getElementById('lights-on-time').value         = sched.lights.onTime
+      document.getElementById('lights-off-time').value        = sched.lights.offTime
+      document.getElementById('lights-on-brightness').value   = sched.lights.brightness
+      document.getElementById('pump-sched-enabled').checked   = sched.pump.enabled
+      pumpRuns = sched.pump.runs || []
+      renderPumpRuns()
+      renderSummary(sched)
+    } catch {
+      document.getElementById('schedule-summary').textContent = 'Could not load schedule from Pi.'
+    }
+  }
+</script>
+
+</body>
+</html>
